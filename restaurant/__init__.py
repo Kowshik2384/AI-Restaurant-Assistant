@@ -1,1 +1,1 @@
-"""Mirchi Mehfil: an AI ordering assistant for an Indian restaurant."""
+"""Tadka Tales: an AI ordering assistant for an Indian restaurant."""

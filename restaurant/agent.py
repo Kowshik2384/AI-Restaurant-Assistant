@@ -98,7 +98,12 @@ def build_tools(store: Store, search_documents_fn: Callable[[str], list[dict]], 
 
     @tool
     def search_documents(question: str) -> str:
-        """Search the hygiene report and the story of the owners for an answer."""
+        """Search the hygiene report and the story of the owners for an answer.
+
+        Args:
+            question: What to look for, always in English, because the documents and the
+                search only work in English. Translate the customer's question if needed.
+        """
         return "\n\n".join(
             f"[{hit['source']}, page {hit['page']}]\n{hit['text']}"
             for hit in search_documents_fn(question)

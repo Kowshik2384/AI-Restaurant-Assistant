@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-RESTAURANT_NAME = "Mirchi Mehfil"
+RESTAURANT_NAME = "Tadka Tales"
 
 MENU_FILE = ROOT / "data" / "menu.csv"
 DOCUMENTS_DIR = ROOT / "documents"

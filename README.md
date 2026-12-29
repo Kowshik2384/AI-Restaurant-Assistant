@@ -1,4 +1,4 @@
-# 🌶️ Mirchi Mehfil: AI restaurant assistant
+# 🌶️ Tadka Tales: AI restaurant assistant
 
 [![Tests](https://github.com/Kowshik2384/AI-Restaurant-Assistant/actions/workflows/tests.yml/badge.svg)](https://github.com/Kowshik2384/AI-Restaurant-Assistant/actions/workflows/tests.yml)
 
@@ -86,13 +86,14 @@ menu:
   English questions answered in Italian. Nothing was checking the language. With that check
   added, the same run scored 77%.
 
-**Document search** is measured on 24 customer questions. Searching short overlapping passages
-beats searching whole pages:
+**Document search** is measured on 24 customer questions. The assistant reads
+the top three pages, and searching short overlapping passages finds the right one more often than
+searching whole pages:
 
 | Index | Hit@1 | Hit@3 | MRR |
 |---|---|---|---|
-| Whole pages (baseline) | 58% | 79% | 0.73 |
-| Passages (current) | 62% | 88% | 0.76 |
+| Whole pages (baseline) | 62% | 79% | 0.75 |
+| Passages (current) | 62% | 88% | 0.75 |
 
 The question set is small, so treat the gain as indicative. Adding keyword search (BM25 with
 reciprocal rank fusion) was tried on two sets of documents and dropped, because it ranked the
@@ -140,8 +141,8 @@ To see the owner dashboard, set `OWNER_PASSWORD` in `.env`. To fill it with samp
 With Docker:
 
 ```bash
-docker build -t mirchi-mehfil .
-docker run -p 8501:8501 --env-file .env mirchi-mehfil
+docker build -t tadka-tales .
+docker run -p 8501:8501 --env-file .env tadka-tales
 ```
 
 ## Test it
