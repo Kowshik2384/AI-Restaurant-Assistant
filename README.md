@@ -1,94 +1,123 @@
-# AI Agent for Piadineria Restaurant
+# 🥙 MammaChePiada: AI restaurant assistant
 
-This notebook demonstrates the implementation of an AI-powered assistant for a Piadineria restaurant using LangChain and Azure OpenAI services. The agent helps customers explore the menu, get product information, and place orders.
+[![Tests](https://github.com/Kowshik2384/AI-Restaurant-Assistant/actions/workflows/tests.yml/badge.svg)](https://github.com/Kowshik2384/AI-Restaurant-Assistant/actions/workflows/tests.yml)
 
-## Features
+A restaurant web app with an AI agent that recommends dishes, answers questions about
+allergens and food safety, and fills the customer's cart. Built with Streamlit and LangChain.
 
+## What it does
 
-- **SQL Database Integration**: Product and supplier database management
-- **Document Retrieval**: RAG (Retrieval Augmented Generation) implementation for accessing restaurant documentation
-- **Shopping Cart Integration**: Ability to add items to a cart through an API
-- **Interactive Chat Interface**: Natural language interaction with customers
+- **Assistant:** chat in natural language. The agent searches the menu, reads the
+  restaurant's PDFs and updates the cart, streaming its reply as it works.
+- **Menu:** search and filter 30 dishes by category, allergen or vegetarian diet.
+- **Cart and checkout:** stock is checked when the order is placed. No payment is taken.
+- **Owner dashboard:** revenue, best sellers, low stock, and the assistant's speed and token use.
 
-## Components
+| Menu | Owner dashboard (sample orders) |
+|---|---|
+| ![Menu page](docs/menu.png) | ![Owner dashboard](docs/dashboard.png) |
 
-### 1. Azure OpenAI Integration
-- Uses Azure OpenAI for chat completion and embeddings
-- Requires proper environment variables setup (API key, endpoint, etc.)
+The menu, cart and checkout work without an AI key.
 
-### 2. Database Management
-- SQLite database (`piadineria.db`) containing:
-  - Products table (30 Italian food items)
-  - Suppliers table (10 suppliers)
-- Includes comprehensive product information:
-  - Product details (name, price, stock)
-  - Allergen information
-  - Nutritional data
-  - Supplier relationships
+## How it works
 
-### 3. Tools and Capabilities
-- SQL Database Tools: Query and manage product/supplier data
-- Cart Management: Add items to shopping cart
-- Document Retrieval: Search through restaurant documentation
-  - Health certificates
-  - Owner's history
-  - Other relevant documents
+```mermaid
+flowchart LR
+    Customer --> UI[Streamlit pages]
+    UI --> Agent[LangChain agent]
+    UI --> Store
+    Agent --> LLM[Gemini / Groq / Azure OpenAI]
+    Agent -->|search menu, read-only SQL, cart| Store
+    Agent -->|search documents| KB[Chroma index of the PDFs]
+    Store -->|read-only| Catalogue[(piadineria.db)]
+    Store --> Orders[(runtime/orders.db)]
+```
 
-### 4. Agent Evaluation
-- Integration with LangSmith for agent evaluation
-- Custom evaluation metrics:
-  - Correctness scoring
-  - Tool usage evaluation
-  - Response quality assessment
+| Path | Purpose |
+|---|---|
+| `app.py`, `views/` | Navigation and pages |
+| `piada/agent.py` | System prompt, tools and streaming |
+| `piada/store.py` | Menu, carts, orders and the read-only SQL sandbox |
+| `piada/knowledge.py` | Semantic search over `documents/` |
+| `piada/analytics.py` | Figures for the owner dashboard |
+| `evals/` | Quality measurements for the assistant and document search |
+| `tests/` | Tests, including the agent loop with a scripted model |
+| `.github/workflows/` | Automatic tests on every push, and evaluation on demand |
 
-## Setup Requirements
+## How well it works
 
-1. Environment Variables:
-   - AZURE_OPENAI_API_VERSION
-   - AZURE_OPENAI_ENDPOINT
-   - AZURE_OPENAI_API_KEY
-   - AZURE_OPENAI_CHAT_DEPLOYMENT_NAME
-   - LANGSMITH_API_KEY
-   - LANGSMITH_ENDPOINT
-   - LANGSMITH_PROJECT
+**The assistant** is tested on 47 conversations: menu facts, diets and allergies, analytics,
+documents, cart changes, misuse and other languages. The checks are exact, not judged by another
+AI: the facts in the reply, the tools used, and the cart at the end.
 
-2. Required Python Packages:
-   - langchain
-   - openai
-   - python-dotenv
-   - faiss-cpu
-   - sqlite3
-   - pandas
-   - requests
-   - langsmith
+<!-- agent-results:start -->
+Not measured yet. `python -m evals.run` fills in this section.
+<!-- agent-results:end -->
 
-3. Additional Files:
-   - `piadineria.db`: SQLite database
-   - `documents/`: Folder containing PDF documentation
-   - `db.json` running on localhost:3000 for cart functionality. To run this server 
+**Document search** is measured on 24 customer questions. Searching short overlapping passages
+instead of whole pages puts the right page first more often:
 
-## Usage
+| Index | Hit@1 | Hit@3 | MRR |
+|---|---|---|---|
+| Whole pages (baseline) | 46% | 88% | 0.68 |
+| Passages (current) | 62% | 88% | 0.77 |
 
-The notebook provides an interactive chat interface where users can:
-- Query product information
-- Check prices and availability
-- Add items to cart
-- Get information about allergens and ingredients
-- Access restaurant documentation
-- Learn about the restaurant's history and certifications
+The question set is small and was also used to choose between the two, so treat the gain as
+indicative. Search still struggles with synonyms, such as "recipe book" for "cookbook".
 
+```bash
+python -m evals.retrieval        # document search, no API key needed
+python -m evals.run              # assistant, needs an API key
+python -m evals.run --resume     # continue after hitting a rate limit
+```
 
-## Agent Evaluation
+## Design decisions
 
-The notebook includes comprehensive evaluation capabilities:
-- Dataset creation for testing
-- Correctness evaluation
-- Tool usage assessment
-- Response quality measurement
-- Integration with LangSmith for detailed analytics
+- **The model can't change data it shouldn't.** Its SQL runs on a temporary in-memory copy of
+  the menu, limited to `SELECT`, with a time limit and no supplier data.
+- **The model can't set prices.** Cart tools accept a dish and a quantity; the price always
+  comes from the catalogue.
+- **The model can't place orders.** Only the customer can, on the Cart page.
+- **No overselling.** Stock is checked and the order saved in a single transaction.
+- **Any provider.** Changing the model is one line in `.env`.
+- **Local embeddings.** Document search needs no API key.
+- **Private by default.** The app logs how long replies take and which tools they use, never what
+  customers write. The dashboard doesn't show customer names.
+
+## Run it
+
+Requires Python 3.11 or newer.
+
+```bash
+git clone https://github.com/Kowshik2384/AI-Restaurant-Assistant.git
+cd AI-Restaurant-Assistant
+python -m venv .venv
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env          # macOS/Linux: cp .env.example .env
+streamlit run app.py
+```
+
+Add your API key to `.env` to turn on the assistant. The first document question downloads a
+small embedding model (about 80 MB).
+
+To see the owner dashboard, set `OWNER_PASSWORD` in `.env`. To fill it with sample orders, run
+`python -m scripts.seed_demo_orders` (add `--remove` to delete them).
+
+With Docker:
+
+```bash
+docker build -t mammachepiada .
+docker run -p 8501:8501 --env-file .env mammachepiada
+```
+
+## Test it
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
 ## Notes
 
-- The cart functionality requires a running JSON server on localhost:3000
-- All sensitive information should be stored in a `.env` file
-- Regular evaluation of agent performance is recommended through LangSmith
+- Allergen data is for demonstration and has not been verified by a kitchen.

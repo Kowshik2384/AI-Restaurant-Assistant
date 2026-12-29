@@ -1,14 +1,10 @@
-streamlit
-requests
-python-dotenv
-openai
-azure-monitor-opentelemetry
-opentelemetry-api
-opentelemetry-sdk
-langchain
-faiss-cpu
-langchain-openai
-langchain-community
-langchain-core
-langchain-text-splitters
-sqlite3
+streamlit~=1.56
+langchain~=1.2
+langchain-google-genai~=4.2
+langchain-groq~=1.1
+langchain-openai~=1.1
+chromadb~=1.5
+tokenizers<1  # chromadb 1.5 does not work with tokenizers 1.x
+pypdf~=6.6
+pandas>=2.2,<4
+python-dotenv~=1.2

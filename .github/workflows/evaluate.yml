@@ -1,0 +1,31 @@
+# Started by hand from the Actions tab, because it uses paid or rate-limited AI calls.
+name: Evaluate assistant
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model to evaluate
+        default: google_genai:gemini-3.8-flash
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    env:
+      LLM_MODEL: ${{ inputs.model }}
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - shell: bash
+        run: |
+          set -o pipefail
+          python -m evals.run --min-pass-rate 0.85 | tee -a "$GITHUB_STEP_SUMMARY"

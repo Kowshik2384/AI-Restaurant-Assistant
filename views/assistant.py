@@ -1,0 +1,80 @@
+import logging
+import time
+
+import streamlit as st
+from langchain_core.messages import AIMessage, HumanMessage
+
+from piada.agent import TOOL_LABELS, build_agent, stream_reply, summarise_run
+from piada.config import LLM_MODEL, missing_api_key
+from piada.session import get_knowledge_base, get_store, session_id
+
+SUGGESTIONS = [
+    "What do you recommend for a vegetarian?",
+    "Which piadina has the fewest calories?",
+    "Do you have a food safety certificate?",
+    "Who founded the restaurant?",
+]
+
+
+def answer(agent, history: list) -> None:
+    """Stream one reply, showing which tools are used along the way."""
+    status, reply, text = st.empty(), st.empty(), ""
+    for kind, value in stream_reply(agent, history):
+        if kind == "tool":
+            status.caption(f"⏳ {TOOL_LABELS.get(value, 'Working')}...")
+            text += "\n\n" if text else ""
+        elif kind == "text":
+            text += value
+            reply.markdown(text)
+        else:
+            st.session_state.messages = value
+    status.empty()
+
+
+heading, reset = st.columns([5, 1], vertical_alignment="bottom")
+heading.title("Ask our assistant")
+if reset.button("New chat", width="stretch"):
+    st.session_state.pop("messages", None)
+
+if variable := missing_api_key():
+    st.info(
+        f"The assistant needs an AI key. Set `{variable}` in your `.env` file (see"
+        " `.env.example`) and restart the app. The menu and cart work without it."
+    )
+    st.stop()
+
+history = st.session_state.setdefault("messages", [])
+with st.chat_message("assistant"):
+    st.write("Ciao! Tell me what you like, and I'll help you find it.")
+for message in history:
+    if isinstance(message, HumanMessage) or (isinstance(message, AIMessage) and message.text):
+        with st.chat_message("user" if isinstance(message, HumanMessage) else "assistant"):
+            st.markdown(message.text)
+
+question = st.chat_input("What would you like to eat?")
+if not history and not question:
+    slot = st.empty()
+    with slot.container():
+        columns = st.columns(2)
+        for index, suggestion in enumerate(SUGGESTIONS):
+            if columns[index % 2].button(suggestion, width="stretch"):
+                question = suggestion
+    if question:
+        slot.empty()
+
+if question:
+    with st.chat_message("user"):
+        st.markdown(question)
+    with st.chat_message("assistant"):
+        started, succeeded = time.perf_counter(), False
+        try:
+            agent = build_agent(get_store(), lambda q: get_knowledge_base().search(q), session_id())
+            answer(agent, [*history, HumanMessage(question)])
+            succeeded = True
+        except Exception:
+            logging.getLogger(__name__).exception("The assistant failed to answer")
+            st.error("Sorry, I couldn't answer that just now. Please try again in a moment.")
+        new = st.session_state.messages[len(history) :] if succeeded else []
+        get_store().log_agent_run(
+            LLM_MODEL, time.perf_counter() - started, succeeded, **summarise_run(new)
+        )

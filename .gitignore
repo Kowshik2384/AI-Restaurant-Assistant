@@ -1,2 +1,9 @@
-# ignore the .env file
 .env
+.streamlit/secrets.toml
+runtime/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.ruff_cache/

@@ -1,0 +1,9 @@
+line-length = 100
+target-version = "py311"
+
+[lint]
+extend-select = ["I", "B", "UP"]
+ignore = ["B905"]  # zip() without strict: rows are deliberately shorter than the columns
+
+[lint.isort]
+known-first-party = ["evals", "piada", "scripts", "scripted_model"]
