@@ -39,7 +39,8 @@ if reset.button("New chat", width="stretch"):
 if variable := missing_api_key():
     st.info(
         f"The assistant needs an AI key. Set `{variable}` in your `.env` file (see"
-        " `.env.example`) and restart the app. The menu and cart work without it."
+        " `.env.example`), or in the app's Secrets on Streamlit Cloud, and restart the app."
+        " The menu and cart work without it."
     )
     st.stop()
 

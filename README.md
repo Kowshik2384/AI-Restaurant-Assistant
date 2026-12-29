@@ -6,6 +6,9 @@ A web app for an Indian restaurant, with an AI agent that recommends dishes, ans
 about allergens and food safety, and fills the customer's cart. Built with Streamlit and
 LangChain. The restaurant is fictional.
 
+**[Try the live demo](https://kowshik2384-ai-restaurant-assistant-app-zhtgd4.streamlit.app)**
+(it may take a minute to wake up)
+
 ## What it does
 
 - **Assistant:** chat in natural language. The agent searches the menu, reads the
