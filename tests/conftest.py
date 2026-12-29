@@ -1,9 +1,9 @@
 import pytest
 
-from piada.config import CATALOGUE_DB
-from piada.store import Store
+from restaurant.config import MENU_FILE
+from restaurant.store import Store
 
 
 @pytest.fixture
 def store(tmp_path):
-    return Store(CATALOGUE_DB, tmp_path / "orders.db")
+    return Store(MENU_FILE, tmp_path / "orders.db")

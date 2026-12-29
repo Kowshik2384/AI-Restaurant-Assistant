@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from piada.store import Store
+from restaurant.store import Store
 
 DEMO_SESSION = "demo-data"
 

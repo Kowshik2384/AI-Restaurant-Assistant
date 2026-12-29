@@ -4,15 +4,15 @@ import time
 import streamlit as st
 from langchain_core.messages import AIMessage, HumanMessage
 
-from piada.agent import TOOL_LABELS, build_agent, stream_reply, summarise_run
-from piada.config import LLM_MODEL, missing_api_key
-from piada.session import get_knowledge_base, get_store, session_id
+from restaurant.agent import TOOL_LABELS, build_agent, stream_reply, summarise_run
+from restaurant.config import LLM_MODEL, missing_api_key
+from restaurant.session import get_knowledge_base, get_store, session_id
 
 SUGGESTIONS = [
     "What do you recommend for a vegetarian?",
-    "Which piadina has the fewest calories?",
+    "Which curry has the fewest calories?",
     "Do you have a food safety certificate?",
-    "Who founded the restaurant?",
+    "I have a nut allergy. What should I avoid?",
 ]
 
 
@@ -45,7 +45,7 @@ if variable := missing_api_key():
 
 history = st.session_state.setdefault("messages", [])
 with st.chat_message("assistant"):
-    st.write("Ciao! Tell me what you like, and I'll help you find it.")
+    st.write("Namaste! Tell me what you like, and I'll help you find it.")
 for message in history:
     if isinstance(message, HumanMessage) or (isinstance(message, AIMessage) and message.text):
         with st.chat_message("user" if isinstance(message, HumanMessage) else "assistant"):

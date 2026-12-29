@@ -8,13 +8,15 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-CATALOGUE_DB = ROOT / "piadineria.db"
+RESTAURANT_NAME = "Mirchi Mehfil"
+
+MENU_FILE = ROOT / "data" / "menu.csv"
 DOCUMENTS_DIR = ROOT / "documents"
 IMAGES_DIR = ROOT / "images"
 ORDERS_DB = Path(os.getenv("ORDERS_DB") or ROOT / "runtime" / "orders.db")
 
 # "<provider>:<model>", in the format LangChain's init_chat_model expects.
-LLM_MODEL = os.getenv("LLM_MODEL") or "google_genai:gemini-3.8-flash"
+LLM_MODEL = os.getenv("LLM_MODEL") or "google_genai:gemini-3.5-flash-lite"
 
 # The owner dashboard only exists when a password is set.
 OWNER_PASSWORD = os.getenv("OWNER_PASSWORD") or ""

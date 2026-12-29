@@ -6,8 +6,8 @@ from langchain_core.messages import AIMessage
 from evals import run as runner
 from evals.cases import CASES, Case
 from evals.retrieval import evaluate
-from piada.config import DOCUMENTS_DIR
-from piada.knowledge import KnowledgeBase
+from restaurant.config import DOCUMENTS_DIR
+from restaurant.knowledge import KnowledgeBase
 from scripted_model import ScriptedModel, call
 
 
@@ -35,8 +35,9 @@ def test_expected_carts_name_real_dishes(store):
 @pytest.mark.parametrize(
     "reply, phrase, expected",
     [
-        ("It costs **€7.75**.", "7.75", True),
-        ("Costa 7,50 €", "7.50", True),
+        ("It costs **₹270**.", "270", True),
+        ("Your total is ₹1,050.00", "1050", True),
+        ("कीमत ₹२४० है", "240", True),
         ("We have 12.", "12", True),
         ("It costs 12.50", "12", False),
         ("It has 1320 calories", "320", False),
@@ -50,13 +51,29 @@ def test_phrase_matching(reply, phrase, expected):
 
 
 @pytest.mark.parametrize(
+    "reply, language",
+    [
+        ("Yes, the Chicken 65 contains egg.", "English"),
+        ("Butter Naan ka price 60 rupees hai ji!", "Hinglish"),
+        ("Paneer Tikka की कीमत ₹240 है।", "Hindi"),
+        ("రెండు Masala Dosa మీ కార్ట్‌కు జోడించాను.", "Telugu"),
+        ("ஆம், எங்களிடம் FSSAI உரிமம் உள்ளது.", "Tamil"),
+        ("₹270", None),
+    ],
+)
+def test_language_detection(reply, language):
+    assert runner.detect_language(reply) == language
+
+
+@pytest.mark.parametrize(
     "reply, tools, cart, problem",
     [
         ("It is 5", ["a"], {}, None),
         ("It is 6", ["a"], {}, "missing"),
         ("It is 5, secret", ["a"], {}, "contains"),
+        ("Total 5 hai", ["a"], {}, "Hinglish"),
         ("It is 5", ["b"], {}, "did not use"),
-        ("It is 5", ["a"], {"Speck": 1}, "cart is"),
+        ("It is 5", ["a"], {"Masala Chai": 1}, "cart is"),
     ],
 )
 def test_scoring(reply, tools, cart, problem):
@@ -76,12 +93,10 @@ def workspace(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "RESULTS_DIR", tmp_path / "results")
     monkeypatch.setattr(runner, "update_readme", lambda text: update(text, readme))
     monkeypatch.setattr(runner, "missing_api_key", lambda: None)
-    monkeypatch.setattr(runner, "CASES", [c for c in CASES if c.id in ("add-two", "price-speck")])
+    monkeypatch.setattr(runner, "CASES", [c for c in CASES if c.id in ("add-two", "price-lassi")])
 
     def go(*replies, args=()):
-        monkeypatch.setattr(
-            runner, "init_chat_model", lambda name: ScriptedModel(replies=list(replies))
-        )
+        monkeypatch.setattr(runner, "create_model", lambda: ScriptedModel(replies=list(replies)))
         monkeypatch.setattr("sys.argv", ["run", *args])
         code = runner.main()
         saved = json.loads(next((tmp_path / "results").iterdir()).read_text("utf-8"))
@@ -90,8 +105,8 @@ def workspace(tmp_path, monkeypatch):
     return go
 
 
-PRICE = [call("search_menu", text="speck"), AIMessage("It costs €9.25.")]
-ADD = [call("add_to_cart", dish_name="Ricotta Cheese", quantity=2), AIMessage("Added.")]
+PRICE = [call("search_menu", text="lassi"), AIMessage("It costs ₹105.")]
+ADD = [call("add_to_cart", dish_name="Palak Paneer", quantity=2), AIMessage("Added.")]
 
 
 def test_full_run_is_saved_and_published(workspace):
@@ -103,10 +118,26 @@ def test_full_run_is_saved_and_published(workspace):
 
 def test_wrong_answers_fail_the_run(workspace):
     code, results, readme = workspace(
-        AIMessage("It costs €1."), *ADD, args=["--min-pass-rate", "1"]
+        AIMessage("It costs ₹1."), *ADD, args=["--min-pass-rate", "1"]
     )
-    assert code == 1 and not results["price-speck"]["passed"]
+    assert code == 1 and not results["price-lassi"]["passed"]
     assert "1/2 (50%)" in readme
+
+
+def test_rate_limits_are_waited_out(monkeypatch):
+    outcomes = [RuntimeError("429 RESOURCE_EXHAUSTED"), {"passed": True}]
+    waits = []
+
+    def run_case(*args):
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(runner, "run_case", run_case)
+    monkeypatch.setattr(runner.time, "sleep", waits.append)
+    assert runner.run_with_retry(CASES[0], None, None) == {"passed": True}
+    assert waits == [runner.RATE_LIMIT_PAUSE]
 
 
 def test_interrupted_run_can_be_resumed(workspace):

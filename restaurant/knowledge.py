@@ -9,17 +9,12 @@ import chromadb
 from chromadb.config import Settings
 from pypdf import PdfReader
 
-RUNNING_HEADER = "Piadineria Hygiene & Food Safety Compliance Report"  # on every page of both PDFs
+FOOTER = "Sample document for a fictional restaurant"  # on every page
 
 
 def split_passages(page: str) -> list[str]:
     """Split a page into overlapping three-sentence passages, each led by the page title."""
-    lines = [line.strip() for line in page.splitlines()]
-    lines = [
-        line for line in lines if line != RUNNING_HEADER and not re.fullmatch(r"Page \d+", line)
-    ]
-    title, *body = lines
-    title = re.sub(r"^Page \d+: ", "", title)
+    title, *body = [line.strip() for line in page.splitlines() if line.strip() != FOOTER]
     sentences = re.split(r"(?<=[.!?])\s+", " ".join(body))
     return [f"{title}\n{' '.join(sentences[i : i + 3])}" for i in range(0, len(sentences), 2)]
 

@@ -1,11 +1,11 @@
 import streamlit as st
 
-from piada.session import euros, get_store, session_id
-from piada.store import StoreError
+from restaurant.session import get_store, session_id
+from restaurant.store import StoreError, rupees
 
 ICONS = {
-    "Piadina": "🥙", "Dessert": "🍫", "Salad": "🥗", "Bread": "🍞",
-    "Condiment": "🫙", "Cheese": "🧀", "Meat": "🥓", "Vegetable": "🍆",
+    "Starters": "🥟", "Curries": "🍛", "Breads": "🫓", "Rice": "🍚",
+    "South Indian": "🥞", "Desserts": "🍮", "Drinks": "🥤",
 }  # fmt: skip
 
 store = get_store()
@@ -13,9 +13,9 @@ products = store.products()
 
 st.title("Our menu")
 search, category, avoid, diet = st.columns([3, 2, 3, 2], vertical_alignment="bottom")
-text = search.text_input("Search", placeholder="truffle, salad, cheese...")
+text = search.text_input("Search", placeholder="paneer, biryani, dosa...")
 chosen = category.selectbox("Category", ["All", *dict.fromkeys(p.category for p in products)])
-allergens = avoid.multiselect("Avoid allergens", sorted({a for p in products for a in p.allergens}))
+allergens = avoid.multiselect("Avoid allergens", store.allergens)
 vegetarian = diet.toggle("Vegetarian only")
 
 found = store.search(text, None if chosen == "All" else chosen, vegetarian, tuple(allergens))
@@ -34,7 +34,7 @@ for start in range(0, len(found), 3):
                 f"Allergens: {', '.join(product.allergens) or 'none listed'}"
             )
             price, button = st.columns(2, vertical_alignment="center")
-            price.markdown(f"**{euros(product.price)}**")
+            price.markdown(f"**{rupees(product.price)}**")
             sold_out = product.stock == 0
             if button.button(
                 "Sold out" if sold_out else "Add",

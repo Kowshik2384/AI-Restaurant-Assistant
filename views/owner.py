@@ -4,12 +4,13 @@ from datetime import UTC, datetime, timedelta
 import altair as alt
 import streamlit as st
 
-from piada import analytics
-from piada.agent import TOOL_LABELS
-from piada.config import OWNER_PASSWORD
-from piada.session import euros, get_store
+from restaurant import analytics
+from restaurant.agent import TOOL_LABELS
+from restaurant.config import OWNER_PASSWORD
+from restaurant.session import get_store
+from restaurant.store import rupees
 
-GREEN, INK, GRID = "#1f6b3a", "#3b1d12", "#eadfcf"
+BRAND, INK, GRID = "#a3341f", "#3d1410", "#eddcc4"
 LOW_STOCK = 5
 
 st.title("Owner dashboard")
@@ -36,9 +37,9 @@ revenue, count = lines["revenue"].sum(), lines["order_id"].nunique()
 for column, (label, value) in zip(
     st.columns(4),
     [
-        ("Revenue", f"€{revenue:,.2f}"),
+        ("Revenue", rupees(revenue)),
         ("Orders", count),
-        ("Average order", euros(revenue / count) if count else "–"),
+        ("Average order", rupees(round(revenue / count)) if count else "–"),
         ("Dishes sold", int(lines["quantity"].sum())),
     ],
 ):
@@ -61,7 +62,7 @@ with sales:
     daily = analytics.daily_revenue(lines, since, today)
     bars = (
         alt.Chart(daily)
-        .mark_bar(color=GREEN, cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+        .mark_bar(color=BRAND, cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
         .encode(
             x=alt.X(
                 "day:O",
@@ -72,11 +73,12 @@ with sales:
                 scale=alt.Scale(paddingInner=0.3),
             ),
             y=alt.Y(
-                "revenue:Q", axis=alt.Axis(format="~s", tickCount=4, labelExpr="'€' + datum.label")
+                "revenue:Q",
+                axis=alt.Axis(format=",.0f", tickCount=4, labelExpr="'₹' + datum.label"),
             ),
             tooltip=[
                 alt.Tooltip("day:T", title="Day", format="%d %b %Y"),
-                alt.Tooltip("revenue:Q", title="Revenue (€)", format=",.2f"),
+                alt.Tooltip("revenue:Q", title="Revenue (₹)", format=",.0f"),
             ],
         )
     )
@@ -93,17 +95,17 @@ with top:
             tooltip=[
                 alt.Tooltip("dish:N", title="Dish"),
                 alt.Tooltip("quantity:Q", title="Sold"),
-                alt.Tooltip("revenue:Q", title="Revenue (€)", format=",.2f"),
+                alt.Tooltip("revenue:Q", title="Revenue (₹)", format=",.0f"),
             ],
         )
-        chart = base.mark_bar(color=GREEN, height=16, cornerRadiusEnd=4) + base.mark_text(
+        chart = base.mark_bar(color=BRAND, height=16, cornerRadiusEnd=4) + base.mark_text(
             align="left", dx=6, color=INK
         ).encode(text="quantity:Q")
         st.altair_chart(styled(chart, 300), width="stretch", theme=None)
 
 with st.expander("View the figures as tables"):
     left, right = st.columns(2)
-    money = st.column_config.NumberColumn("Revenue", format="€%.2f")
+    money = st.column_config.NumberColumn("Revenue", format="₹%.0f")
     left.dataframe(daily, hide_index=True, column_config={"day": "Day", "revenue": money})
     right.dataframe(
         best, hide_index=True, column_config={"dish": "Dish", "quantity": "Sold", "revenue": money}

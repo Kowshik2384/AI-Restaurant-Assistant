@@ -1,7 +1,7 @@
 import pytest
 
-from piada.config import DOCUMENTS_DIR
-from piada.knowledge import KnowledgeBase
+from restaurant.config import DOCUMENTS_DIR
+from restaurant.knowledge import KnowledgeBase
 
 
 @pytest.fixture(scope="module")
@@ -12,9 +12,9 @@ def knowledge_base():
 @pytest.mark.parametrize(
     "question, expected",
     [
-        ("Do you have a food safety certificate?", "HACCP"),
-        ("Who founded the restaurant?", "Martelli"),
-        ("What awards have you won?", "Gambero Rosso"),
+        ("Do you have a food safety certificate?", "FSSAI"),
+        ("Who founded the restaurant?", "Meera"),
+        ("What awards have you won?", "City Plate"),
     ],
 )
 def test_finds_the_right_page(knowledge_base, question, expected):

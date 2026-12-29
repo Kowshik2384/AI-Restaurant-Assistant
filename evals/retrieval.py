@@ -4,8 +4,8 @@ python -m evals.retrieval
 """
 
 from evals.questions import QUESTIONS
-from piada.config import DOCUMENTS_DIR
-from piada.knowledge import KnowledgeBase
+from restaurant.config import DOCUMENTS_DIR
+from restaurant.knowledge import KnowledgeBase
 
 
 def evaluate(knowledge_base: KnowledgeBase) -> dict:

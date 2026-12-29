@@ -6,14 +6,14 @@ from functools import lru_cache
 
 import streamlit as st
 
-from piada.config import CATALOGUE_DB, DOCUMENTS_DIR, ORDERS_DB
-from piada.knowledge import KnowledgeBase
-from piada.store import Store
+from restaurant.config import DOCUMENTS_DIR, MENU_FILE, ORDERS_DB
+from restaurant.knowledge import KnowledgeBase
+from restaurant.store import Store
 
 
 @st.cache_resource
 def get_store() -> Store:
-    return Store(CATALOGUE_DB, ORDERS_DB)
+    return Store(MENU_FILE, ORDERS_DB)
 
 
 def get_knowledge_base() -> KnowledgeBase:
@@ -38,7 +38,3 @@ def session_id() -> str:
     if "session_id" not in st.session_state:
         st.session_state.session_id = uuid.uuid4().hex
     return st.session_state.session_id
-
-
-def euros(amount: float) -> str:
-    return f"€{amount:.2f}"

@@ -9,9 +9,9 @@ import random
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
-from piada.analytics import DEMO_SESSION
-from piada.config import CATALOGUE_DB, ORDERS_DB
-from piada.store import Store, StoreError
+from restaurant.analytics import DEMO_SESSION
+from restaurant.config import MENU_FILE, ORDERS_DB
+from restaurant.store import Store, StoreError
 
 
 def seed(store: Store, count: int = 60) -> int:
@@ -22,7 +22,7 @@ def seed(store: Store, count: int = 60) -> int:
     times = sorted(now - timedelta(days=29 * rng.random() ** 1.3) for _ in range(count))
     for moment in times:
         in_stock = [p for p in store.products() if p.stock >= 2]
-        weights = [4 if p.category == "Piadina" else 1 for p in in_stock]
+        weights = [3 if p.category in ("Curries", "Rice") else 1 for p in in_stock]
         for product in set(rng.choices(in_stock, weights, k=rng.randint(1, 3))):
             store.set_quantity(DEMO_SESSION, product.name, rng.choice([1, 1, 2]))
         order = store.place_order(DEMO_SESSION, "Sample customer")
@@ -57,7 +57,7 @@ if __name__ == "__main__":
     parser.add_argument("--remove", action="store_true", help="delete the sample orders")
     removing = parser.parse_args().remove
     try:
-        changed = (remove if removing else seed)(Store(CATALOGUE_DB, ORDERS_DB))
+        changed = (remove if removing else seed)(Store(MENU_FILE, ORDERS_DB))
         print(f"{'Removed' if removing else 'Added'} {changed} sample orders.")
     except StoreError as error:
         raise SystemExit(str(error)) from None

@@ -2,12 +2,12 @@
 
 import streamlit as st
 
-from piada.config import IMAGES_DIR, OWNER_PASSWORD
-from piada.session import euros, get_store, session_id
-from piada.store import cart_total
+from restaurant.config import IMAGES_DIR, OWNER_PASSWORD, RESTAURANT_NAME
+from restaurant.session import get_store, session_id
+from restaurant.store import cart_total, rupees
 
-st.set_page_config(page_title="MammaChePiada!", page_icon="🥙", layout="wide")
-st.logo(str(IMAGES_DIR / "Picture2.png"), size="large")
+st.set_page_config(page_title=RESTAURANT_NAME, page_icon="🌶️", layout="wide")
+st.logo(str(IMAGES_DIR / "logo.svg"), size="large")
 
 cart_page = st.Page("views/cart.py", title="Cart", icon="🛒")
 pages = [
@@ -28,7 +28,7 @@ with st.sidebar:
     if lines:
         for line in lines:
             st.write(f"{line.quantity} × {line.product.name}")
-        st.write(f"**Total: {euros(cart_total(lines))}**")
+        st.write(f"**Total: {rupees(cart_total(lines))}**")
         st.page_link(cart_page, label="Go to checkout")
     else:
         st.caption("Nothing here yet.")

@@ -33,10 +33,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t mammachepiada .
+      - run: docker build -t mirchi-mehfil .
       - name: Check that the container becomes healthy
         run: |
-          docker run -d --name app mammachepiada
+          docker run -d --name app mirchi-mehfil
           for _ in $(seq 30); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && exit 0
             sleep 2

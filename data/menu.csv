@@ -1,0 +1,31 @@
+id,name,category,price,stock,allergens,description,calories,vegetarian
+D01,Samosa Chaat,Starters,120,30,Gluten; Dairy,"Crushed samosas topped with spiced chickpeas, yoghurt and tamarind chutney.",380,yes
+D02,Paneer Tikka,Starters,240,20,Dairy; Mustard,"Cottage cheese marinated in yoghurt and mustard oil, grilled in the tandoor.",320,yes
+D03,Chicken 65,Starters,260,18,Eggs,"Crisp fried chicken tossed with curry leaves and red chillies.",410,no
+D04,Amritsari Fish,Starters,320,12,Fish,"River fish fried in a carom seed and gram flour batter.",360,no
+D05,Onion Bhaji,Starters,110,35,,"Crispy onion fritters in a spiced gram flour batter.",290,yes
+D06,Butter Chicken,Curries,340,25,Dairy; Nuts,"Tandoori chicken in a creamy tomato and cashew sauce.",520,no
+D07,Chicken Chettinad,Curries,330,16,,"Chicken curry with black pepper, coconut and roasted spices.",430,no
+D08,Mutton Rogan Josh,Curries,420,14,Dairy,"Slow-cooked Kashmiri mutton curry with yoghurt and fennel.",540,no
+D09,Goan Prawn Curry,Curries,410,10,Shellfish,"Prawns in a tangy coconut and kokum curry.",390,no
+D10,Malabar Fish Curry,Curries,380,12,Fish; Mustard,"Kingfish simmered in coconut milk with tamarind and mustard seeds.",400,no
+D11,Palak Paneer,Curries,270,22,Dairy,"Cottage cheese in a smooth spinach gravy.",360,yes
+D12,Paneer Butter Masala,Curries,290,24,Dairy; Nuts,"Cottage cheese in a rich tomato, butter and cashew gravy.",480,yes
+D13,Dal Makhani,Curries,230,30,Dairy,"Black lentils simmered overnight with butter and cream.",390,yes
+D14,Chana Masala,Curries,210,28,,"Chickpeas cooked with onion, tomato and dried mango powder.",310,yes
+D15,Baingan Bharta,Curries,220,15,,"Smoky roasted aubergine mashed with onion and tomato.",180,yes
+D16,Egg Curry,Curries,200,18,Eggs,"Boiled eggs in an onion and tomato gravy.",330,no
+D17,Butter Naan,Breads,60,60,Gluten; Dairy,"Soft leavened bread baked in the tandoor and brushed with butter.",290,yes
+D18,Garlic Naan,Breads,75,50,Gluten; Dairy,"Tandoor-baked naan topped with garlic and coriander.",310,yes
+D19,Tandoori Roti,Breads,35,80,Gluten,"Whole wheat flatbread baked in the tandoor.",150,yes
+D20,Aloo Paratha,Breads,110,25,Gluten; Dairy,"Whole wheat flatbread stuffed with spiced potato, served with yoghurt.",340,yes
+D21,Hyderabadi Chicken Biryani,Rice,350,22,Dairy; Nuts,"Basmati rice layered with chicken, saffron, mint and fried cashews.",620,no
+D22,Vegetable Biryani,Rice,270,20,Dairy; Nuts,"Basmati rice layered with seasonal vegetables, saffron and fried cashews.",510,yes
+D23,Jeera Rice,Rice,140,40,,"Basmati rice tempered with cumin seeds in sunflower oil.",260,yes
+D24,Masala Dosa,South Indian,160,30,Mustard,"Crisp rice and lentil crepe filled with spiced potato, served with sambar.",370,yes
+D25,Idli Sambar,South Indian,120,35,Mustard,"Steamed rice cakes with a lentil and vegetable stew.",220,yes
+D26,Medu Vada,South Indian,115,26,Mustard,"Crisp lentil doughnuts served with coconut chutney.",300,yes
+D27,Gulab Jamun,Desserts,90,40,Gluten; Dairy,"Warm milk dumplings soaked in cardamom and rose syrup.",330,yes
+D28,Kesar Kulfi,Desserts,125,20,Dairy; Nuts,"Frozen saffron dessert made from slow-cooked milk and pistachios.",270,yes
+D29,Mango Lassi,Drinks,105,30,Dairy,"Chilled yoghurt drink blended with ripe mango.",240,yes
+D30,Masala Chai,Drinks,40,70,Dairy,"Milk tea brewed with ginger and cardamom.",90,yes

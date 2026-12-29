@@ -11,7 +11,7 @@ RUN mkdir -p runtime && chown app /app runtime
 USER app
 
 # Download the embedding model now, so the first question is answered quickly.
-RUN python -c "from piada.session import get_knowledge_base; get_knowledge_base()"
+RUN python -c "from restaurant.session import get_knowledge_base; get_knowledge_base()"
 
 EXPOSE 8501
 HEALTHCHECK --interval=5s --start-period=20s CMD \

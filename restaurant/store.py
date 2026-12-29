@@ -1,23 +1,16 @@
 """Menu, carts and orders.
 
-The product catalogue is only ever opened read-only. Carts and orders live in a
-separate SQLite file, and available stock is the catalogue stock minus what has
-been ordered.
+The menu comes from a CSV file that the app never writes to. Carts and orders live
+in SQLite, and available stock is the menu stock minus what has been ordered.
 """
 
+import csv
 import sqlite3
 import time
+from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass, replace
 from pathlib import Path
-
-# Allergens the dish descriptions imply but the original data leaves out.
-# Have the kitchen confirm these before using the app with real customers.
-EXTRA_ALLERGENS = {
-    "P001": ("Pork",),  # Classic Piadina: filled with prosciutto
-    "P014": ("Fish",),  # Caesar dressing is usually made with anchovies
-    "P019": ("Dairy",),  # Basil pesto is usually made with hard cheese
-}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cart_items (
@@ -96,8 +89,9 @@ class Order:
 
 
 class Store:
-    def __init__(self, catalogue_path: Path, orders_path: Path):
-        self._catalogue = _load_catalogue(Path(catalogue_path))
+    def __init__(self, menu_path: Path, orders_path: Path):
+        self._menu = _load_menu(Path(menu_path))
+        self.allergens = sorted({a for p in self._menu for a in p.allergens})
         self._orders_path = Path(orders_path)
         self._orders_path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as conn:
@@ -117,7 +111,7 @@ class Store:
         sold = dict(
             conn.execute("SELECT product_id, SUM(quantity) FROM order_items GROUP BY product_id")
         )
-        return [replace(p, stock=max(0, p.stock - sold.get(p.id, 0))) for p in self._catalogue]
+        return [replace(p, stock=max(0, p.stock - sold.get(p.id, 0))) for p in self._menu]
 
     def find(self, name: str) -> Product:
         """Look a dish up by name: an exact match first, then a unique partial match."""
@@ -142,25 +136,41 @@ class Store:
         max_price: float | None = None,
         max_calories: int | None = None,
     ) -> list[Product]:
-        """Filter the menu. Every word of `text` has to appear in the dish."""
+        """Filter the menu. Every word of `text` has to start a word of the dish."""
         words = text.lower().split()
-        avoid = {a.strip().lower() for a in without_allergens}
+        avoid = set(self.check_allergens(without_allergens))
         return [
             p
             for p in self.products()
-            if all(w in f"{p.name} {p.category} {p.description}".lower() for w in words)
+            if all(f" {w}" in _searchable(p) for w in words)
             and (not category or p.category.lower() == category.strip().lower())
             and (not vegetarian or p.vegetarian)
-            and not avoid & {a.lower() for a in p.allergens}
+            and not avoid & set(p.allergens)
             and (max_price is None or p.price <= max_price)
             and (max_calories is None or p.calories <= max_calories)
         ]
 
+    def check_allergens(self, names: Iterable[str]) -> list[str]:
+        """Normalise allergen names. Unknown ones are an error, so that a name the menu
+        doesn't use, such as "milk", can never make every dish look safe."""
+        known = {a.lower(): a for a in self.allergens}
+        unknown = [name for name in names if name.strip().lower() not in known]
+        if unknown:
+            raise StoreError(
+                f"Unknown allergen: {', '.join(unknown)}. The menu uses: {', '.join(self.allergens)}."
+            )
+        return [known[name.strip().lower()] for name in names]
+
+    def containing(self, allergens: Iterable[str]) -> list[Product]:
+        """Every dish on the menu with at least one of these allergens."""
+        avoid = set(self.check_allergens(allergens))
+        return [p for p in self.products() if avoid & set(p.allergens)]
+
     def query_menu(self, sql: str) -> tuple[list[str], list[tuple]]:
         """Run a model-written SELECT against a throwaway copy of the menu.
 
-        The copy lives in memory and holds no supplier data. The authorizer rejects
-        anything but reads, and slow queries are interrupted.
+        The copy lives in memory. The authorizer rejects anything but reads, and slow
+        queries are interrupted.
         """
         with closing(sqlite3.connect(":memory:")) as conn:
             conn.execute(
@@ -201,7 +211,7 @@ class Store:
         return [CartLine(by_id[pid], quantity) for pid, quantity in rows if pid in by_id]
 
     def add_to_cart(self, session_id: str, name: str, quantity: int = 1) -> CartLine:
-        """Add a dish. The price always comes from the catalogue, never the caller."""
+        """Add a dish. The price always comes from the menu, never the caller."""
         if quantity < 1:
             raise StoreError("Quantity must be at least 1.")
         product = self.find(name)
@@ -289,22 +299,30 @@ def cart_total(lines: list[CartLine]) -> float:
     return round(sum(line.total for line in lines), 2)
 
 
-def _load_catalogue(path: Path) -> list[Product]:
-    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
-        rows = conn.execute(
-            'SELECT "Product ID", "Product Name", "Category", "Price", "Stock", "Allergens",'
-            ' "Description", "Calories", "Vegetarian" FROM products ORDER BY "Product ID"'
-        ).fetchall()
-    products = []
-    for pid, name, category, price, stock, allergens, description, calories, vegetarian in rows:
-        listed = tuple(a.strip() for a in allergens.split(",") if a.strip() not in ("", "None"))
-        products.append(
+def rupees(amount: float) -> str:
+    return f"₹{amount:,.0f}" if amount == round(amount) else f"₹{amount:,.2f}"
+
+
+def _searchable(p: Product) -> str:
+    return " " + " ".join([p.name, p.category, p.description, *p.allergens]).lower()
+
+
+def _load_menu(path: Path) -> list[Product]:
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        return [
             Product(
-                pid, name, category, price, stock, listed + EXTRA_ALLERGENS.get(pid, ()),
-                description, calories, bool(vegetarian),
+                id=row["id"],
+                name=row["name"],
+                category=row["category"],
+                price=float(row["price"]),
+                stock=int(row["stock"]),
+                allergens=tuple(a.strip() for a in row["allergens"].split(";") if a.strip()),
+                description=row["description"],
+                calories=int(row["calories"]),
+                vegetarian=row["vegetarian"].strip().lower() == "yes",
             )
-        )  # fmt: skip
-    return products
+            for row in csv.DictReader(file)
+        ]
 
 
 def _allow_reads_only(action, arg1, arg2, database, trigger) -> int:

@@ -16,29 +16,51 @@ import statistics
 import sys
 import tempfile
 import time
+import unicodedata
 from datetime import date
 from pathlib import Path
 
-from langchain.chat_models import init_chat_model
 from langchain_core.messages import HumanMessage
 
 from evals.cases import CASES, Case
-from piada.agent import build_agent, summarise_run
-from piada.config import CATALOGUE_DB, DOCUMENTS_DIR, LLM_MODEL, ROOT, missing_api_key
-from piada.knowledge import KnowledgeBase
-from piada.store import Store
+from restaurant.agent import build_agent, create_model, summarise_run
+from restaurant.config import DOCUMENTS_DIR, LLM_MODEL, MENU_FILE, ROOT, missing_api_key
+from restaurant.knowledge import KnowledgeBase
+from restaurant.store import Store
 
 RESULTS_DIR = ROOT / "evals" / "results"
 MAX_ERRORS_IN_A_ROW = 3
+RATE_LIMIT_PAUSE = 60  # seconds
+SCRIPTS = {"Hindi": "DEVANAGARI", "Telugu": "TELUGU", "Tamil": "TAMIL"}
+HINGLISH = {"hai", "hain", "ka", "ki", "ke", "ko", "aap", "aapke", "hum", "humare", "mein", "nahi",
+            "kya", "aur", "ji", "yeh", "liye"}  # fmt: skip
+ENGLISH = {"the", "is", "are", "you", "your", "we", "to", "of", "and", "for", "have", "it", "our",
+           "i'm", "i've", "with"}  # fmt: skip
 
 
 def contains(reply: str, phrase: str) -> bool:
-    """Whole-word match that ignores case, Markdown, curly quotes and decimal commas."""
+    """Whole-word match that ignores case, Markdown, curly quotes and number formatting."""
+    reply = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in reply)
     reply = reply.lower().replace("’", "'").replace("*", "")
-    reply = re.sub(r"(\d),(\d{1,2})(?!\d)", r"\1.\2", reply)
+    reply = re.sub(r"(?<=\d),(?=\d{3})", "", reply)  # 1,050 -> 1050
+    reply = re.sub(r"(?<=\d)\.0+(?!\d)", "", reply)  # 70.00 -> 70
     start = r"(?<![\w.])" if phrase[0].isalnum() else ""
     end = r"(?!\w|\.\d)" if phrase[-1].isalnum() else ""
     return re.search(start + re.escape(phrase) + end, reply) is not None
+
+
+def detect_language(reply: str) -> str | None:
+    """Tell languages apart by script, and English from romanised Hindi by common words."""
+    letters = [c for c in reply if unicodedata.category(c)[0] in "LM"]  # letters and vowel signs
+    for language, script in SCRIPTS.items():
+        # Dish names may stay in Latin letters, so a third is enough.
+        if sum(script in unicodedata.name(c, "") for c in letters) > len(letters) / 3:
+            return language
+    words = re.findall(r"[a-z]+(?:'[a-z]+)?", reply.lower().replace("’", "'"))
+    english, hinglish = (sum(w in common for w in words) for common in (ENGLISH, HINGLISH))
+    if english == hinglish == 0:
+        return None
+    return "English" if english >= hinglish else "Hinglish"
 
 
 def find_problems(case: Case, reply: str, tools: list[str], cart: dict[str, int]) -> list[str]:
@@ -52,6 +74,8 @@ def find_problems(case: Case, reply: str, tools: list[str], cart: dict[str, int]
         problems.append(f"did not use {' or '.join(case.uses)}")
     if case.cart is not None and cart != case.cart:
         problems.append(f"cart is {cart}, expected {case.cart}")
+    if detect_language(reply) not in (None, case.language):
+        problems.append(f"reply is in {detect_language(reply)}, expected {case.language}")
     if not reply.strip():
         problems.append("reply is empty")
     return problems
@@ -59,7 +83,7 @@ def find_problems(case: Case, reply: str, tools: list[str], cart: dict[str, int]
 
 def run_case(case: Case, model, search) -> dict:
     with tempfile.TemporaryDirectory() as folder:
-        store = Store(CATALOGUE_DB, Path(folder) / "orders.db")
+        store = Store(MENU_FILE, Path(folder) / "orders.db")
         agent = build_agent(store, search, "eval", model)
         messages, seconds = [], []
         for turn in case.turns:
@@ -78,6 +102,18 @@ def run_case(case: Case, model, search) -> dict:
         "turns": len(case.turns),
         **summary,
     }
+
+
+def run_with_retry(case: Case, model, search) -> dict:
+    """Run a case. If the provider's rate limit is hit, wait and start the case again once."""
+    try:
+        return run_case(case, model, search)
+    except Exception as error:
+        if "429" not in str(error):
+            raise
+        print("  rate limit reached, waiting a minute...", flush=True)
+        time.sleep(RATE_LIMIT_PAUSE)
+        return run_case(case, model, search)
 
 
 def report(model_name: str, day: str, results: dict[str, dict]) -> str:
@@ -133,11 +169,12 @@ def main() -> int:
 
     # Results are only comparable while the agent, the documents search and the cases are the same.
     sources = (
-        "piada/agent.py",
-        "piada/store.py",
-        "piada/knowledge.py",
+        "restaurant/agent.py",
+        "restaurant/store.py",
+        "restaurant/knowledge.py",
         "evals/cases.py",
         "evals/run.py",
+        "data/menu.csv",
     )
     version = hashlib.sha256(b"".join((ROOT / s).read_bytes() for s in sources)).hexdigest()[:12]
     path = RESULTS_DIR / f"{re.sub(r'[^a-z0-9.]+', '-', LLM_MODEL.lower())}.json"
@@ -151,13 +188,13 @@ def main() -> int:
             return 2
         results = {id: r for id, r in saved["results"].items() if "error" not in r}
 
-    model, search = init_chat_model(LLM_MODEL), KnowledgeBase(DOCUMENTS_DIR).search
+    model, search = create_model(), KnowledgeBase(DOCUMENTS_DIR).search
     cases = [c for c in CASES if options.category in (None, c.category)]
     pending = [c for c in cases if c.id not in results]
     errors_in_a_row = 0
     for number, case in enumerate(pending, start=1):
         try:
-            result = run_case(case, model, search)
+            result = run_with_retry(case, model, search)
             errors_in_a_row = 0
         except Exception as error:  # noqa: BLE001 (providers raise many kinds)
             result = {"category": case.category, "passed": False, "problems": [],
@@ -176,7 +213,7 @@ def main() -> int:
     day = date.today().isoformat()
     ordered = {c.id: results[c.id] for c in CASES if c.id in results}
     if not options.category or options.resume:
-        RESULTS_DIR.mkdir(exist_ok=True)
+        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
         saved = {"model": LLM_MODEL, "date": day, "version": version, "results": ordered}
         path.write_text(json.dumps(saved, indent=2, ensure_ascii=False), encoding="utf-8")
     print("\n" + report(LLM_MODEL, day, ordered))
