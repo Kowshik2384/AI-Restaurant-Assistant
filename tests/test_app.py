@@ -4,6 +4,11 @@ from contextlib import closing
 
 import pytest
 import streamlit as st
+from langchain_core.exceptions import (
+    ModelAPIError,
+    ModelAuthenticationError,
+    ModelRateLimitError,
+)
 from langchain_core.messages import AIMessage
 from streamlit.testing.v1 import AppTest
 
@@ -73,15 +78,25 @@ def test_chat_fills_the_cart_and_can_be_reset(app, store, monkeypatch):
     assert len(app.chat_message) == 1
 
 
-def test_model_failures_show_a_friendly_message(app, monkeypatch):
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (RuntimeError, "Sorry"),
+        (ModelRateLimitError, "usage limit"),
+        (ModelAPIError, "very busy"),
+        (ModelAuthenticationError, "check its AI key"),
+    ],
+)
+def test_model_failures_show_a_friendly_message(app, monkeypatch, error, message):
     def fail(*args, **kwargs):
-        raise RuntimeError("secret detail")
+        raise error("secret detail")
 
     monkeypatch.setattr("restaurant.config.missing_api_key", lambda: None)
     monkeypatch.setattr(restaurant.agent, "init_chat_model", fail)
     app.switch_page("views/assistant.py").run()
     app.chat_input[0].set_value("hello").run()
     assert not app.exception
+    assert message in app.error[0].value
     assert "secret detail" not in app.error[0].value
 
 

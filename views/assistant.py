@@ -2,6 +2,15 @@ import logging
 import time
 
 import streamlit as st
+from langchain_core.exceptions import (
+    ModelAPIError,
+    ModelAuthenticationError,
+    ModelConnectionError,
+    ModelNotFoundError,
+    ModelPermissionDeniedError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+)
 from langchain_core.messages import AIMessage, HumanMessage
 
 from restaurant.agent import TOOL_LABELS, build_agent, stream_reply, summarise_run
@@ -14,6 +23,19 @@ SUGGESTIONS = [
     "Do you have a food safety certificate?",
     "I have a nut allergy. What should I avoid?",
 ]
+
+
+def explain_failure(error: Exception) -> str:
+    """A message for the customer that names the kind of problem, never its details."""
+    if isinstance(error, ModelRateLimitError):
+        return "The assistant has reached its usage limit. Please try again in a minute or two."
+    if isinstance(error, (ModelAPIError, ModelTimeoutError, ModelConnectionError)):
+        return "The AI service is very busy right now. Please try again in a moment."
+    if isinstance(
+        error, (ModelAuthenticationError, ModelPermissionDeniedError, ModelNotFoundError)
+    ):
+        return "The assistant isn't set up correctly: check its AI key and model name."
+    return "Sorry, I couldn't answer that just now. Please try again in a moment."
 
 
 def answer(agent, history: list) -> None:
@@ -72,9 +94,9 @@ if question:
             agent = build_agent(get_store(), lambda q: get_knowledge_base().search(q), session_id())
             answer(agent, [*history, HumanMessage(question)])
             succeeded = True
-        except Exception:
+        except Exception as error:
             logging.getLogger(__name__).exception("The assistant failed to answer")
-            st.error("Sorry, I couldn't answer that just now. Please try again in a moment.")
+            st.error(explain_failure(error))
         new = st.session_state.messages[len(history) :] if succeeded else []
         get_store().log_agent_run(
             LLM_MODEL, time.perf_counter() - started, succeeded, **summarise_run(new)
